@@ -67,12 +67,7 @@ function addStrategyEntry() {
     const typeSelect = document.createElement("select");
     typeSelect.className = "form-select compare-strategy-type";
 
-    for (const [key, strategy] of Object.entries(STRATEGY_REGISTRY)) {
-        const option = document.createElement("option");
-        option.value = key;
-        option.textContent = strategy.label;
-        typeSelect.appendChild(option);
-    }
+    populateDropdown(typeSelect, STRATEGY_REGISTRY, null);
 
     typeSelect.addEventListener("change", function() {
         renderCompareStrategyParams(entry);
@@ -141,46 +136,9 @@ function updateButtonStates() {
 
 
 function renderCompareStrategyParams(entry) {
-
     const typeSelect = entry.querySelector(".compare-strategy-type");
     const paramsContainer = entry.querySelector(".compare-strategy-params");
-    const strategyType = typeSelect.value;
-    const strategy = STRATEGY_REGISTRY[strategyType];
-
-    paramsContainer.innerHTML = "";
-
-    if (!strategy) {
-        return;
-    }
-
-    for (const param of strategy.parameters) {
-
-        const group = document.createElement("div");
-        group.className = "form-group";
-
-        const label = document.createElement("label");
-        label.textContent = param.label;
-
-        const input = document.createElement("input");
-        input.type = param.type;
-        input.className = "form-input compare-param-input";
-        input.dataset.paramKey = param.key;
-        input.value = param.default;
-
-        if (param.min !== undefined) {
-            input.min = param.min;
-        }
-
-        if (param.step !== undefined) {
-            input.step = param.step;
-        }
-
-        group.appendChild(label);
-        group.appendChild(input);
-        paramsContainer.appendChild(group);
-
-    }
-
+    renderParameterInputs(STRATEGY_REGISTRY, typeSelect.value, paramsContainer, null);
 }
 
 
@@ -210,7 +168,7 @@ function collectStrategyConfigs() {
     entries.forEach(function(entry) {
 
         const typeSelect = entry.querySelector(".compare-strategy-type");
-        const paramInputs = entry.querySelectorAll(".compare-param-input");
+        const paramInputs = entry.querySelectorAll("input[data-param-key]");
         const parameters = {};
 
         paramInputs.forEach(function(input) {
@@ -369,7 +327,7 @@ function restoreCompareConfiguration() {
         renderCompareStrategyParams(entry);
 
         if (stratConfig.parameters) {
-            const inputs = entry.querySelectorAll(".compare-param-input");
+            const inputs = entry.querySelectorAll("input[data-param-key]");
             inputs.forEach(function(input) {
                 var key = input.dataset.paramKey;
                 if (stratConfig.parameters[key] !== undefined) {

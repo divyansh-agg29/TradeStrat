@@ -183,267 +183,47 @@ function registerEventListeners() {
 }
 
 function populateTakeProfitDropdown() {
-
-    ui.takeProfitTypeSelect.innerHTML = "";
-
-    const noneOption = document.createElement("option");
-    noneOption.value = "none";
-    noneOption.textContent = "None";
-    ui.takeProfitTypeSelect.appendChild(noneOption);
-
-    for (const [key, rule] of Object.entries(TAKE_PROFIT_REGISTRY)) {
-
-        const option = document.createElement("option");
-        option.value = key;
-        option.textContent = rule.label;
-        ui.takeProfitTypeSelect.appendChild(option);
-
-    }
-
+    populateDropdown(ui.takeProfitTypeSelect, TAKE_PROFIT_REGISTRY, "None");
 }
 
 
 function onTakeProfitTypeChanged() {
-
-    const takeProfitType = ui.takeProfitTypeSelect.value;
-
-    ui.takeProfitParametersContainer.innerHTML = "";
-
-    if (takeProfitType === "none") {
-        return;
-    }
-
-    const rule = TAKE_PROFIT_REGISTRY[takeProfitType];
-
-    if (!rule) {
-        return;
-    }
-
-    for (const param of rule.parameters) {
-
-        const group = document.createElement("div");
-        group.className = "form-group";
-
-        const label = document.createElement("label");
-        label.setAttribute("for", "tp-param-" + param.key);
-        label.textContent = param.label;
-
-        const input = document.createElement("input");
-        input.type = param.type;
-        input.id = "tp-param-" + param.key;
-        input.className = "form-input";
-        input.value = param.default;
-
-        if (param.min !== undefined) {
-            input.min = param.min;
-        }
-
-        if (param.step !== undefined) {
-            input.step = param.step;
-        }
-
-        group.appendChild(label);
-        group.appendChild(input);
-        ui.takeProfitParametersContainer.appendChild(group);
-
-    }
-
+    const type = ui.takeProfitTypeSelect.value;
+    if (type === "none") { ui.takeProfitParametersContainer.innerHTML = ""; return; }
+    renderParameterInputs(TAKE_PROFIT_REGISTRY, type, ui.takeProfitParametersContainer, "tp-param-");
 }
 
 
 function populatePositionSizingDropdown() {
-
-    ui.positionSizingTypeSelect.innerHTML = "";
-
-    const noneOption = document.createElement("option");
-    noneOption.value = "none";
-    noneOption.textContent = "All-In (Default)";
-    ui.positionSizingTypeSelect.appendChild(noneOption);
-
-    for (const [key, rule] of Object.entries(POSITION_SIZING_REGISTRY)) {
-
-        const option = document.createElement("option");
-        option.value = key;
-        option.textContent = rule.label;
-        ui.positionSizingTypeSelect.appendChild(option);
-
-    }
-
+    populateDropdown(ui.positionSizingTypeSelect, POSITION_SIZING_REGISTRY, "All-In (Default)");
 }
 
 
 function onPositionSizingTypeChanged() {
-
-    const sizingType = ui.positionSizingTypeSelect.value;
-
-    ui.positionSizingParametersContainer.innerHTML = "";
-
-    if (sizingType === "none") {
-        return;
-    }
-
-    const rule = POSITION_SIZING_REGISTRY[sizingType];
-
-    if (!rule) {
-        return;
-    }
-
-    for (const param of rule.parameters) {
-
-        const group = document.createElement("div");
-        group.className = "form-group";
-
-        const label = document.createElement("label");
-        label.setAttribute("for", "sizing-param-" + param.key);
-        label.textContent = param.label;
-
-        const input = document.createElement("input");
-        input.type = param.type;
-        input.id = "sizing-param-" + param.key;
-        input.className = "form-input";
-        input.value = param.default;
-
-        if (param.min !== undefined) {
-            input.min = param.min;
-        }
-
-        if (param.step !== undefined) {
-            input.step = param.step;
-        }
-
-        group.appendChild(label);
-        group.appendChild(input);
-        ui.positionSizingParametersContainer.appendChild(group);
-
-    }
-
+    const type = ui.positionSizingTypeSelect.value;
+    if (type === "none") { ui.positionSizingParametersContainer.innerHTML = ""; return; }
+    renderParameterInputs(POSITION_SIZING_REGISTRY, type, ui.positionSizingParametersContainer, "sizing-param-");
 }
 
 
 function populateStopLossDropdown() {
-
-    ui.stopLossTypeSelect.innerHTML = "";
-
-    const noneOption = document.createElement("option");
-    noneOption.value = "none";
-    noneOption.textContent = "None";
-    ui.stopLossTypeSelect.appendChild(noneOption);
-
-    for (const [key, rule] of Object.entries(STOP_LOSS_REGISTRY)) {
-
-        const option = document.createElement("option");
-        option.value = key;
-        option.textContent = rule.label;
-        ui.stopLossTypeSelect.appendChild(option);
-
-    }
-
+    populateDropdown(ui.stopLossTypeSelect, STOP_LOSS_REGISTRY, "None");
 }
 
 
 function onStopLossTypeChanged() {
-
-    const stopLossType = ui.stopLossTypeSelect.value;
-
-    ui.stopLossParametersContainer.innerHTML = "";
-
-    if (stopLossType === "none") {
-        return;
-    }
-
-    const rule = STOP_LOSS_REGISTRY[stopLossType];
-
-    if (!rule) {
-        return;
-    }
-
-    for (const param of rule.parameters) {
-
-        const group = document.createElement("div");
-        group.className = "form-group";
-
-        const label = document.createElement("label");
-        label.setAttribute("for", "risk-param-" + param.key);
-        label.textContent = param.label;
-
-        const input = document.createElement("input");
-        input.type = param.type;
-        input.id = "risk-param-" + param.key;
-        input.className = "form-input";
-        input.value = param.default;
-
-        if (param.min !== undefined) {
-            input.min = param.min;
-        }
-
-        if (param.step !== undefined) {
-            input.step = param.step;
-        }
-
-        group.appendChild(label);
-        group.appendChild(input);
-        ui.stopLossParametersContainer.appendChild(group);
-
-    }
-
+    const type = ui.stopLossTypeSelect.value;
+    if (type === "none") { ui.stopLossParametersContainer.innerHTML = ""; return; }
+    renderParameterInputs(STOP_LOSS_REGISTRY, type, ui.stopLossParametersContainer, "risk-param-");
 }
 
 
 function populateStrategyDropdown() {
-
-    ui.strategySelect.innerHTML = "";
-
-    for (const [key, strategy] of Object.entries(STRATEGY_REGISTRY)) {
-
-        const option = document.createElement("option");
-        option.value = key;
-        option.textContent = strategy.label;
-        ui.strategySelect.appendChild(option);
-
-    }
-
+    populateDropdown(ui.strategySelect, STRATEGY_REGISTRY, null);
 }
 
 function onStrategyChanged() {
-
-    const strategyType = ui.strategySelect.value;
-    const strategy = STRATEGY_REGISTRY[strategyType];
-
-    ui.strategyParametersContainer.innerHTML = "";
-
-    if (!strategy) {
-        return;
-    }
-
-    for (const param of strategy.parameters) {
-
-        const group = document.createElement("div");
-        group.className = "form-group";
-
-        const label = document.createElement("label");
-        label.setAttribute("for", "param-" + param.key);
-        label.textContent = param.label;
-
-        const input = document.createElement("input");
-        input.type = param.type;
-        input.id = "param-" + param.key;
-        input.className = "form-input";
-        input.value = param.default;
-
-        if (param.min !== undefined) {
-            input.min = param.min;
-        }
-
-        if (param.step !== undefined) {
-            input.step = param.step;
-        }
-
-        group.appendChild(label);
-        group.appendChild(input);
-        ui.strategyParametersContainer.appendChild(group);
-
-    }
-
+    renderParameterInputs(STRATEGY_REGISTRY, ui.strategySelect.value, ui.strategyParametersContainer, "param-");
 }
 
 async function onRunBacktestClicked() {

@@ -1,5 +1,11 @@
 ## Development Changelog
 
+### 2026-12-07
+
+**Frontend Parameter Form Deduplication**
+- Extracted shared `renderParameterInputs()` and `populateDropdown()` helpers into `form-helpers.js`
+- Consolidated 9 duplicated form-rendering functions across `ui.js` and `compare.js` into one-liner calls (~215 lines removed)
+
 ### 2026-11-25
 
 **Removed Legacy Chart Renderers**
