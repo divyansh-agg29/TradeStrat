@@ -61,6 +61,11 @@ def _make_serialized_backtest():
         "kpi_cards": [
             {"title": "Total Return", "value": "20.0%"},
         ],
+        "charts": {
+            "price_chart": {"traces": []},
+            "equity_chart": {"traces": []},
+            "drawdown_chart": {"traces": []},
+        },
     }
 
 
@@ -207,6 +212,56 @@ class TestComparisonSerializerStrippedFields:
         output = serialize_comparison_result(result)
 
         assert "benchmark_metrics" not in output["results"][0]
+
+    @patch(
+        "serialization.comparison_serializer.serialize_backtest_result",
+        side_effect=lambda _: _make_serialized_backtest(),
+    )
+    def test_charts_stripped_from_results(self, mock_serialize):
+        """
+        Per-strategy charts should be removed from individual strategy
+        entries (comparison has its own overlay charts at the top level).
+        """
+
+        result = _make_comparison_result([True])
+        output = serialize_comparison_result(result)
+
+        assert "charts" not in output["results"][0]
+
+
+class TestComparisonSerializerCharts:
+
+    @patch(
+        "serialization.comparison_serializer.serialize_backtest_result",
+        side_effect=lambda _: _make_serialized_backtest(),
+    )
+    def test_top_level_charts_present(self, mock_serialize):
+        """
+        The top-level response should include a charts dict with
+        equity_chart and drawdown_chart.
+        """
+
+        result = _make_comparison_result([True, True])
+        output = serialize_comparison_result(result)
+
+        assert "charts" in output
+        assert "equity_chart" in output["charts"]
+        assert "drawdown_chart" in output["charts"]
+
+    @patch(
+        "serialization.comparison_serializer.serialize_backtest_result",
+        side_effect=lambda _: _make_serialized_backtest(),
+    )
+    def test_charts_have_traces(self, mock_serialize):
+        """
+        Each comparison chart should contain a traces list.
+        """
+
+        result = _make_comparison_result([True, True])
+        output = serialize_comparison_result(result)
+
+        assert "traces" in output["charts"]["equity_chart"]
+        assert "traces" in output["charts"]["drawdown_chart"]
 
 
 class TestComparisonSerializerBenchmark:

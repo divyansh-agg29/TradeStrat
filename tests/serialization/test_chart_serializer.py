@@ -5,7 +5,7 @@ Tests for the Chart Serializer.
 import pandas as pd
 import pytest
 
-from serialization.chart_serializer import build_charts
+from serialization.chart_serializer import build_charts, build_comparison_charts
 from strategy import IndicatorConfig
 
 
@@ -426,3 +426,169 @@ class TestChartStructure:
         assert "traces" in charts["price_chart"]
         assert "traces" in charts["equity_chart"]
         assert "traces" in charts["drawdown_chart"]
+
+
+# ── Comparison Charts ────────────────────────────────────────
+
+
+def _make_comparison_results(count=2, include_failed=False):
+    """
+    Build a list of serialized strategy result dicts for comparison chart tests.
+    """
+
+    strategy_types = ["sma_crossover", "ema_crossover", "macd_crossover"]
+    results = []
+
+    for i in range(count):
+        if include_failed and i == count - 1:
+            results.append({
+                "success": False,
+                "error": "Strategy failed",
+                "strategy": {
+                    "type": strategy_types[i % len(strategy_types)],
+                    "parameters": {"short_period": 10 + i, "long_period": 50 + i},
+                },
+                "analytics_history": None,
+            })
+        else:
+            results.append({
+                "success": True,
+                "strategy": {
+                    "type": strategy_types[i % len(strategy_types)],
+                    "parameters": {"short_period": 10 + i, "long_period": 50 + i},
+                },
+                "analytics_history": [
+                    {"Date": "2020-01-02", "Portfolio Value": 100000.0 + i * 1000, "Drawdown": 0.0},
+                    {"Date": "2020-01-03", "Portfolio Value": 101000.0 + i * 1000, "Drawdown": -0.5 * (i + 1)},
+                ],
+            })
+
+    return results
+
+
+def _make_comparison_benchmark():
+    """Build a benchmark dict matching the comparison serializer output."""
+
+    return {
+        "portfolio_history": [
+            {"Date": "2020-01-02", "Buy & Hold Value": 100000.0},
+            {"Date": "2020-01-03", "Buy & Hold Value": 100500.0},
+        ],
+        "benchmark_metrics": {"benchmark_return": 0.5},
+    }
+
+
+class TestComparisonEquityChart:
+
+    def test_equity_chart_has_one_trace_per_successful_strategy(self):
+        results = _make_comparison_results(3)
+        charts = build_comparison_charts(results)
+
+        equity = charts["equity_chart"]
+        assert len(equity["traces"]) == 3
+        for trace in equity["traces"]:
+            assert trace["type"] == "line"
+
+    def test_equity_chart_includes_benchmark(self):
+        results = _make_comparison_results(2)
+        benchmark = _make_comparison_benchmark()
+        charts = build_comparison_charts(results, benchmark)
+
+        equity = charts["equity_chart"]
+        benchmark_trace = next(t for t in equity["traces"] if t["id"] == "benchmark")
+        assert benchmark_trace["type"] == "benchmark_line"
+        assert benchmark_trace["name"] == "Buy & Hold"
+        assert benchmark_trace["y"] == [100000.0, 100500.0]
+
+    def test_equity_chart_no_benchmark_when_none(self):
+        results = _make_comparison_results(2)
+        charts = build_comparison_charts(results, None)
+
+        equity = charts["equity_chart"]
+        assert all(t["id"] != "benchmark" for t in equity["traces"])
+
+    def test_equity_chart_skips_failed_strategies(self):
+        results = _make_comparison_results(3, include_failed=True)
+        charts = build_comparison_charts(results)
+
+        equity = charts["equity_chart"]
+        assert len(equity["traces"]) == 2
+
+    def test_equity_traces_have_colors(self):
+        results = _make_comparison_results(2)
+        charts = build_comparison_charts(results)
+
+        for trace in charts["equity_chart"]["traces"]:
+            assert "color" in trace
+
+    def test_equity_traces_have_strategy_labels(self):
+        results = _make_comparison_results(2)
+        charts = build_comparison_charts(results)
+
+        traces = charts["equity_chart"]["traces"]
+        assert "SMA Crossover" in traces[0]["name"]
+        assert "EMA Crossover" in traces[1]["name"]
+
+
+class TestComparisonDrawdownChart:
+
+    def test_drawdown_chart_has_one_trace_per_successful_strategy(self):
+        results = _make_comparison_results(3)
+        charts = build_comparison_charts(results)
+
+        dd = charts["drawdown_chart"]
+        assert len(dd["traces"]) == 3
+        for trace in dd["traces"]:
+            assert trace["type"] == "area"
+
+    def test_drawdown_chart_skips_failed_strategies(self):
+        results = _make_comparison_results(3, include_failed=True)
+        charts = build_comparison_charts(results)
+
+        dd = charts["drawdown_chart"]
+        assert len(dd["traces"]) == 2
+
+    def test_drawdown_traces_have_colors(self):
+        results = _make_comparison_results(2)
+        charts = build_comparison_charts(results)
+
+        for trace in charts["drawdown_chart"]["traces"]:
+            assert "color" in trace
+
+    def test_drawdown_values_from_analytics_history(self):
+        results = _make_comparison_results(1)
+        charts = build_comparison_charts(results)
+
+        dd_trace = charts["drawdown_chart"]["traces"][0]
+        assert dd_trace["y"] == [0.0, -0.5]
+
+
+class TestComparisonChartStructure:
+
+    def test_returns_equity_and_drawdown_keys(self):
+        results = _make_comparison_results(2)
+        charts = build_comparison_charts(results)
+
+        assert set(charts.keys()) == {"equity_chart", "drawdown_chart"}
+        assert "traces" in charts["equity_chart"]
+        assert "traces" in charts["drawdown_chart"]
+
+    def test_empty_results_produce_empty_traces(self):
+        charts = build_comparison_charts([])
+
+        assert charts["equity_chart"]["traces"] == []
+        assert charts["drawdown_chart"]["traces"] == []
+
+    def test_all_failed_produce_empty_traces(self):
+        results = [
+            {
+                "success": False,
+                "error": "Failed",
+                "strategy": {"type": "sma_crossover", "parameters": {"short_period": 10}},
+                "analytics_history": None,
+            },
+        ]
+        charts = build_comparison_charts(results)
+
+        assert charts["equity_chart"]["traces"] == []
+        assert charts["drawdown_chart"]["traces"] == []

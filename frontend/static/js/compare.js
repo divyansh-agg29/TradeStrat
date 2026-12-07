@@ -344,15 +344,6 @@ function restoreCompareConfiguration() {
 // ── Constants ────────────────────────────────────────────────
 
 
-const STRATEGY_COLORS = [
-    "#2196F3",  // Blue
-    "#FF9800",  // Orange
-    "#4CAF50",  // Green
-    "#F44336",  // Red
-    "#9C27B0",  // Purple
-    "#009688",  // Teal
-];
-
 const COMPARE_METRICS = [
     { label: "CAGR", source: "portfolio_metrics", field: "cagr", format: "percentage", higherIsBetter: true },
     { label: "Total Return", source: "portfolio_metrics", field: "total_return", format: "percentage", higherIsBetter: true },
@@ -385,8 +376,8 @@ function renderComparisonResults(data) {
 
     renderCompareSummary(data.common, data.results);
     renderCompareMatrix(data.results);
-    renderCompareEquityChart(data.results, data.benchmark);
-    renderCompareDrawdownChart(data.results);
+    renderChartFromSpec("compare-equity-chart", data.charts.equity_chart, "equity_chart");
+    renderChartFromSpec("compare-drawdown-chart", data.charts.drawdown_chart, "drawdown_chart");
     renderCompareTradeHistory(data.results);
 
 }
@@ -516,132 +507,7 @@ function renderCompareMatrix(results) {
 }
 
 
-// ── 3. Equity Curve Overlay ─────────────────────────────────
-
-
-function renderCompareEquityChart(results, benchmark) {
-
-    const traces = [];
-    let colorIndex = 0;
-
-    results.forEach(function(result) {
-
-        if (!result.success || !result.analytics_history) {
-            return;
-        }
-
-        traces.push({
-            x: result.analytics_history.map(function(r) { return r.Date; }),
-            y: result.analytics_history.map(function(r) { return r["Portfolio Value"]; }),
-            mode: "lines",
-            name: getStrategyLabel(result.strategy),
-            line: { color: STRATEGY_COLORS[colorIndex % STRATEGY_COLORS.length] },
-        });
-
-        colorIndex++;
-
-    });
-
-    if (benchmark && benchmark.portfolio_history) {
-
-        traces.push({
-            x: benchmark.portfolio_history.map(function(r) { return r.Date; }),
-            y: benchmark.portfolio_history.map(function(r) { return r["Buy & Hold Value"]; }),
-            mode: "lines",
-            name: "Buy & Hold",
-            line: { color: "#9E9E9E", dash: "dot" },
-        });
-
-    }
-
-    const layout = {
-        paper_bgcolor: "rgba(0,0,0,0)",
-        plot_bgcolor: "rgba(0,0,0,0)",
-        margin: { l: 60, r: 20, t: 40, b: 50 },
-        xaxis: {
-            title: "Date",
-            gridcolor: "#3b4659",
-            zeroline: false,
-            nticks: 12,
-            rangebreaks: [
-                {bounds: ["sat", "mon"]},
-                {bounds: [15.5, 9.25], pattern: "hour"}
-            ]
-        },
-        yaxis: { title: "Portfolio Value", gridcolor: "#3b4659", zeroline: false },
-        font: { color: "#FFFFFF" },
-        legend: { orientation: "h", x: 0, y: 1.05 },
-        dragmode: "pan",
-    };
-
-    Plotly.newPlot(
-        document.getElementById("compare-equity-chart"),
-        traces,
-        layout,
-        { responsive: true, displayModeBar: false, scrollZoom: true }
-    );
-
-}
-
-
-// ── 4. Drawdown Comparison ──────────────────────────────────
-
-
-function renderCompareDrawdownChart(results) {
-
-    const traces = [];
-    let colorIndex = 0;
-
-    results.forEach(function(result) {
-
-        if (!result.success || !result.analytics_history) {
-            return;
-        }
-
-        traces.push({
-            x: result.analytics_history.map(function(r) { return r.Date; }),
-            y: result.analytics_history.map(function(r) { return r.Drawdown; }),
-            mode: "lines",
-            fill: "tozeroy",
-            name: getStrategyLabel(result.strategy),
-            line: { color: STRATEGY_COLORS[colorIndex % STRATEGY_COLORS.length] },
-        });
-
-        colorIndex++;
-
-    });
-
-    const layout = {
-        paper_bgcolor: "rgba(0,0,0,0)",
-        plot_bgcolor: "rgba(0,0,0,0)",
-        margin: { l: 60, r: 20, t: 40, b: 50 },
-        xaxis: {
-            title: "Date",
-            gridcolor: "#3b4659",
-            zeroline: false,
-            nticks: 12,
-            rangebreaks: [
-                {bounds: ["sat", "mon"]},
-                {bounds: [15.5, 9.25], pattern: "hour"}
-            ]
-        },
-        yaxis: { title: "Drawdown (%)", gridcolor: "#3b4659", zeroline: true, rangemode: "tozero" },
-        font: { color: "#FFFFFF" },
-        legend: { orientation: "h", x: 0, y: 1.05 },
-        dragmode: "pan",
-    };
-
-    Plotly.newPlot(
-        document.getElementById("compare-drawdown-chart"),
-        traces,
-        layout,
-        { responsive: true, displayModeBar: false, scrollZoom: true }
-    );
-
-}
-
-
-// ── 5. Trade History (Tabbed) ───────────────────────────────
+// ── 3. Trade History (Tabbed) ───────────────────────────────
 
 
 function renderCompareTradeHistory(results) {

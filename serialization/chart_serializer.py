@@ -19,6 +19,7 @@ import math
 
 import pandas as pd
 
+from strategy import STRATEGY_CLASS_REGISTRY
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -446,3 +447,124 @@ def _dates_to_strings(series: pd.Series) -> list[str]:
         d.isoformat() if hasattr(d, "isoformat") else str(d)
         for d in series
     ]
+
+
+# ── Comparison Charts ────────────────────────────────────────
+
+
+_COMPARISON_COLORS = [
+    "#2196F3",  # Blue
+    "#FF9800",  # Orange
+    "#4CAF50",  # Green
+    "#F44336",  # Red
+    "#9C27B0",  # Purple
+    "#009688",  # Teal
+]
+
+
+def _strategy_label(strategy_dict: dict) -> str:
+    """
+    Build a human-readable label from a strategy echo dict.
+
+    Mirrors the frontend's ``getStrategyLabel()`` logic so that
+    backend-driven chart legends match the compare matrix headers.
+    """
+
+    strategy_type = strategy_dict["type"]
+    cls = STRATEGY_CLASS_REGISTRY.get(strategy_type)
+    label = cls.ui_metadata()["label"] if cls else strategy_type
+    param_values = "/".join(str(v) for v in strategy_dict["parameters"].values())
+    return f"{label} ({param_values})"
+
+
+def build_comparison_charts(
+    strategy_results: list,
+    benchmark: dict | None = None,
+) -> dict:
+    """
+    Build chart specs for the comparison dashboard.
+
+    Returns ``equity_chart`` and ``drawdown_chart`` with
+    all strategies overlaid as separate traces.
+
+    Parameters
+    ----------
+    strategy_results : list[dict]
+        Serialized per-strategy results (each with ``success``,
+        ``strategy``, and ``analytics_history`` keys).
+    benchmark : dict | None
+        Top-level benchmark dict with ``portfolio_history``.
+    """
+
+    return {
+        "equity_chart": _build_compare_equity_chart(
+            strategy_results, benchmark
+        ),
+        "drawdown_chart": _build_compare_drawdown_chart(
+            strategy_results
+        ),
+    }
+
+
+def _build_compare_equity_chart(strategy_results, benchmark):
+    """Build an overlay equity chart with one line per strategy."""
+
+    traces = []
+    color_index = 0
+
+    for i, result in enumerate(strategy_results):
+        if not result["success"] or not result.get("analytics_history"):
+            continue
+
+        history = result["analytics_history"]
+        traces.append({
+            "id": f"strategy_{i}",
+            "type": "line",
+            "name": _strategy_label(result["strategy"]),
+            "color": _COMPARISON_COLORS[color_index % len(_COMPARISON_COLORS)],
+            "x": [r["Date"] for r in history],
+            "y": [r.get("Portfolio Value") for r in history],
+        })
+        color_index += 1
+
+    if benchmark and benchmark.get("portfolio_history"):
+        bh = benchmark["portfolio_history"]
+        traces.append({
+            "id": "benchmark",
+            "type": "benchmark_line",
+            "name": "Buy & Hold",
+            "x": [r["Date"] for r in bh],
+            "y": [r.get("Buy & Hold Value") for r in bh],
+        })
+
+    return {"traces": traces}
+
+
+def _build_compare_drawdown_chart(strategy_results):
+    """Build an overlay drawdown chart with one area per strategy."""
+
+    traces = []
+    color_index = 0
+
+    for i, result in enumerate(strategy_results):
+        if not result["success"] or not result.get("analytics_history"):
+            continue
+
+        history = result["analytics_history"]
+
+        # Support both column names used in production.
+        drawdown_key = "Drawdown"
+        if drawdown_key not in history[0]:
+            drawdown_key = "Drawdown %"
+
+        traces.append({
+            "id": f"drawdown_{i}",
+            "type": "area",
+            "name": _strategy_label(result["strategy"]),
+            "color": _COMPARISON_COLORS[color_index % len(_COMPARISON_COLORS)],
+            "x": [r["Date"] for r in history],
+            "y": [r.get(drawdown_key) for r in history],
+        })
+        color_index += 1
+
+    return {"traces": traces}

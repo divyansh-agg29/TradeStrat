@@ -474,6 +474,10 @@ function buildPlotlyTrace(spec, chartKey) {
         trace[key] = style[key];
     }
 
+    if (spec.color) {
+        trace.line = Object.assign({}, trace.line || {}, { color: spec.color });
+    }
+
     return trace;
 
 }

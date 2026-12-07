@@ -12,6 +12,7 @@ comparison context).
 
 from models import ComparisonResult
 from serialization.backtest_serializer import serialize_backtest_result
+from serialization.chart_serializer import build_comparison_charts
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -74,6 +75,7 @@ def serialize_comparison_result(result: ComparisonResult) -> dict:
             serialized = serialized_cache[i]
             serialized.pop("kpi_cards", None)
             serialized.pop("benchmark_metrics", None)
+            serialized.pop("charts", None)
             serialized["strategy"] = strategy_echo
             serialized["success"] = True
             serialized["error"] = None
@@ -91,6 +93,7 @@ def serialize_comparison_result(result: ComparisonResult) -> dict:
         "common": common,
         "benchmark": benchmark,
         "results": results,
+        "charts": build_comparison_charts(results, benchmark),
     }
 
 
