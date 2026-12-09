@@ -154,13 +154,24 @@ def initialize_db(
     """
     os.makedirs(os.path.dirname(db_path) or ".", exist_ok=True)
 
+    # Separate connect() from schema operations so that:
+    #   - Path/permission errors from connect() are re-raised immediately.
+    #   - Corruption errors during table creation (including OperationalError,
+    #     which is a subclass of DatabaseError) trigger the recovery path.
     try:
         conn = sqlite3.connect(db_path, check_same_thread=False)
-        
-        # Create tables for all supported intervals
+    except sqlite3.OperationalError:
+        logger.error(
+            "Unable to open database file at '%s'. Check that the "
+            "directory exists and the process has write permission.",
+            db_path,
+        )
+        raise
+
+    try:
         for config in SUPPORTED_INTERVALS.values():
             _create_tables_for_interval(conn, config.table_name)
-        
+
         conn.commit()
         logger.info(
             "Market data database initialised at '%s' with %d interval tables.",
@@ -169,34 +180,23 @@ def initialize_db(
         )
         return conn
 
-    except sqlite3.OperationalError:
-        # Path is unwritable or inaccessible — re-raising is the only
-        # sensible option because recreation would fail the same way.
-        logger.error(
-            "Unable to open database file at '%s'. Check that the "
-            "directory exists and the process has write permission.",
-            db_path,
-        )
-        raise
-
     except sqlite3.DatabaseError:
         logger.warning(
             "Database at '%s' appears corrupted. Recreating.", db_path,
         )
         try:
             conn.close()
-        except NameError:
+        except sqlite3.Error:
             pass
 
         if os.path.exists(db_path):
             os.remove(db_path)
 
         conn = sqlite3.connect(db_path, check_same_thread=False)
-        
-        # Create tables for all supported intervals
+
         for config in SUPPORTED_INTERVALS.values():
             _create_tables_for_interval(conn, config.table_name)
-        
+
         conn.commit()
         return conn
 

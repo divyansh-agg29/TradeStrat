@@ -47,6 +47,10 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
             return _DB_CONN
         except sqlite3.Error:
             logger.warning("Stale database connection detected. Reconnecting.")
+            try:
+                _DB_CONN.close()
+            except sqlite3.Error:
+                pass
             _DB_CONN = None
 
     if _DB_CONN is not None:

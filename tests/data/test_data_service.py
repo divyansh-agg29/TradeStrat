@@ -2,6 +2,7 @@
 Unit tests for the Market Data service.
 """
 
+import sqlite3
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
@@ -191,3 +192,57 @@ class TestGetStockData:
 
         mock_initialize_db.assert_called_once()
         assert mock_retrieve.call_count == 2
+
+
+class TestGetConnectionStaleHandling:
+
+    @patch("data.service.initialize_db")
+    def test_stale_connection_is_closed_before_reconnect(
+        self,
+        mock_initialize_db,
+    ):
+        """Verify that a stale connection is closed, not leaked."""
+        import data.service as svc
+
+        svc.close_db()
+
+        stale_conn = MagicMock()
+        stale_conn.execute.side_effect = sqlite3.OperationalError("disk I/O error")
+
+        fresh_conn = MagicMock()
+        mock_initialize_db.return_value = fresh_conn
+
+        # Inject the stale connection into module state.
+        svc._DB_CONN = stale_conn
+        svc._DB_PATH = "test.db"
+
+        result = svc._get_connection("test.db")
+
+        stale_conn.close.assert_called_once()
+        mock_initialize_db.assert_called_once_with("test.db")
+        assert result is fresh_conn
+
+    @patch("data.service.initialize_db")
+    def test_stale_connection_close_failure_does_not_prevent_reconnect(
+        self,
+        mock_initialize_db,
+    ):
+        """Even if close() on the stale connection raises, reconnect proceeds."""
+        import data.service as svc
+
+        svc.close_db()
+
+        stale_conn = MagicMock()
+        stale_conn.execute.side_effect = sqlite3.OperationalError("disk I/O error")
+        stale_conn.close.side_effect = sqlite3.Error("already closed")
+
+        fresh_conn = MagicMock()
+        mock_initialize_db.return_value = fresh_conn
+
+        svc._DB_CONN = stale_conn
+        svc._DB_PATH = "test.db"
+
+        result = svc._get_connection("test.db")
+
+        stale_conn.close.assert_called_once()
+        assert result is fresh_conn

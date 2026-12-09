@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from data.market_data_store import (
+    _create_tables_for_interval,
     initialize_db,
     is_range_cached,
     retrieve_data,
@@ -98,6 +99,56 @@ class TestInitializeDb:
         assert "market_data_1day" in table_names
 
         conn.close()
+
+    def test_corruption_as_operational_error_triggers_recovery(self, tmp_path):
+        """
+        OperationalError is a subclass of DatabaseError.  Corruption that
+        raises OperationalError during schema creation must still trigger
+        the delete-and-recreate recovery path.
+        """
+        from unittest.mock import patch
+
+        db_path = str(tmp_path / "corrupt_op.db")
+
+        # Create a valid DB first, then corrupt its contents so that
+        # connect() succeeds but executescript() fails.
+        conn = sqlite3.connect(db_path)
+        conn.execute("CREATE TABLE dummy (id INTEGER)")
+        conn.close()
+
+        # Write garbage into the middle of the file to corrupt it,
+        # keeping the SQLite header intact so connect() succeeds.
+        with open(db_path, "r+b") as f:
+            f.seek(512)
+            f.write(b"\x00" * 4096)
+
+        # Patch _create_tables_for_interval to raise OperationalError on
+        # the first call (simulating corruption), then behave normally.
+        original_create = _create_tables_for_interval.__wrapped__ if hasattr(
+            _create_tables_for_interval, "__wrapped__"
+        ) else _create_tables_for_interval
+
+        call_count = {"n": 0}
+        def patched_create(conn_arg, table_name):
+            call_count["n"] += 1
+            # First batch of calls (the corrupted DB) → raise
+            if call_count["n"] <= 1:
+                raise sqlite3.OperationalError("database disk image is malformed")
+            return original_create(conn_arg, table_name)
+
+        with patch(
+            "data.market_data_store._create_tables_for_interval",
+            side_effect=patched_create,
+        ):
+            recovered_conn = initialize_db(db_path)
+
+        # Recovery should have deleted and recreated the DB.
+        tables = recovered_conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+        table_names = {t[0] for t in tables}
+        assert "market_data_1day" in table_names
+        recovered_conn.close()
 
 
 # ------------------------------------------------------------------ #
