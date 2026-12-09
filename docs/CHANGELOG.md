@@ -6,6 +6,10 @@
 - Fixed stale database connection leak: failed health checks now close the old connection before reconnecting
 - Fixed unreachable corruption recovery: `OperationalError` during schema creation now correctly triggers the delete-and-recreate path instead of being re-raised as a path error
 
+**Cache Range Accuracy**
+- Cache metadata now records the actual data end date instead of the requested end date, preventing partial Yahoo responses from creating permanent false cache hits
+- Empty DataFrames no longer record a cache range entry
+
 ### 2026-12-07
 
 **Frontend Parameter Form Deduplication**

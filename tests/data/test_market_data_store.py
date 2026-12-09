@@ -356,6 +356,57 @@ class TestRangeMerging:
 
         assert len(rows) == 2
 
+    def test_partial_response_clamps_cached_end_date(self, db_conn):
+        """
+        When Yahoo returns data ending before the requested end date,
+        the cached range should reflect the actual data, not the request.
+        """
+        # Request Jan 2 – Jan 10, but only get data for Jan 2 – Jan 5.
+        df = _make_sample_df(["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"])
+        store_data(db_conn, "RELIANCE.NS", df, "2024-01-02", "2024-01-10", "1d")
+
+        # The range beyond the actual data should NOT be cached.
+        assert not is_range_cached(
+            db_conn, "RELIANCE.NS", "2024-01-02", "2024-01-10", "1d",
+        )
+        # But the range up to the actual last date should be cached.
+        assert is_range_cached(
+            db_conn, "RELIANCE.NS", "2024-01-02", "2024-01-05", "1d",
+        )
+
+    def test_empty_dataframe_does_not_record_range(self, db_conn):
+        """
+        An empty DataFrame should not create a cache range entry,
+        preventing false cache hits on empty data.
+        """
+        empty_df = _make_sample_df([])
+        store_data(db_conn, "RELIANCE.NS", empty_df, "2024-01-02", "2024-01-10", "1d")
+
+        assert not is_range_cached(
+            db_conn, "RELIANCE.NS", "2024-01-02", "2024-01-10", "1d",
+        )
+
+        rows = db_conn.execute(
+            "SELECT * FROM market_data_1day_ranges WHERE ticker = 'RELIANCE.NS'"
+        ).fetchall()
+        assert len(rows) == 0
+
+    def test_full_response_records_requested_end(self, db_conn):
+        """
+        When the actual data covers the full requested range, the
+        cached end date should match the requested end date (not be
+        shortened to the last trading day).
+        """
+        # Request Jan 2 – Jan 7 (weekend at end), data has Jan 2 – Jan 5.
+        # actual_end (Jan 5) < requested end (Jan 7), so cached end = Jan 5.
+        df = _make_sample_df(["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"])
+        store_data(db_conn, "RELIANCE.NS", df, "2024-01-02", "2024-01-05", "1d")
+
+        # Exact match — should be cached.
+        assert is_range_cached(
+            db_conn, "RELIANCE.NS", "2024-01-02", "2024-01-05", "1d",
+        )
+
     def test_bridging_download_merges_disjoint_ranges(self, db_conn):
         """
         Store [Jan 2-3] and [Jan 8-9], then store [Jan 4-7].

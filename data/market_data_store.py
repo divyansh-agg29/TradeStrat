@@ -278,21 +278,32 @@ def store_data(
 
         cursor.executemany(upsert_sql, rows)
 
-        # Record the downloaded range.
-        cursor.execute(
-            f"""
-            INSERT INTO {ranges_table} (ticker, start_date, end_date)
-            VALUES (?, ?, ?)
-            """,
-            (norm_ticker, start_date, end_date),
-        )
+        # Record cached range based on actual stored data, not the
+        # requested range.  This prevents a partial Yahoo response from
+        # permanently marking a broader range as cached.
+        if len(df_copy) > 0:
+            actual_end = df_copy.index.max().strftime("%Y-%m-%d")
+            # Clamp to the last date we actually received — don't claim
+            # coverage beyond the data.  The requested start is kept
+            # because missing leading days (weekends / holidays) are
+            # expected and don't indicate a partial response.
+            cached_end = min(end_date, actual_end)
+
+            cursor.execute(
+                f"""
+                INSERT INTO {ranges_table} (ticker, start_date, end_date)
+                VALUES (?, ?, ?)
+                """,
+                (norm_ticker, start_date, cached_end),
+            )
 
         conn.commit()
     except Exception:
         conn.rollback()
         raise
 
-    _merge_ranges(conn, norm_ticker, interval)
+    if len(df_copy) > 0:
+        _merge_ranges(conn, norm_ticker, interval)
 
     logger.info(
         "Stored %d rows for '%s' (%s → %s) [%s].",
